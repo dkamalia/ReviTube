@@ -155,15 +155,19 @@ function render(){
     if(c.videos.length)h+="<div class='muted' style='margin-top:6px'>"+w+" of "+c.videos.length+" lessons watched</div>";
     if(c.course){
       h+="<div class='course'><h3>"+esc(c.course.title||c.name)+"</h3><p>"+esc(c.course.overview||"")+"</p>";
+      if(c.course.prerequisites&&c.course.prerequisites.length)h+="<b>Before you start:</b><ul>"+c.course.prerequisites.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>";
       if(c.course.learningOutcomes&&c.course.learningOutcomes.length)h+="<b>By the end, you should be able to:</b><ul>"+c.course.learningOutcomes.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>";
       (c.course.modules||[]).forEach(function(mod,i){
         h+="<details "+(i===0?"open":"")+"><summary>Module "+(i+1)+": "+esc(mod.title)+"</summary><p class='muted'>"+esc(mod.description||"")+"</p><ol>";
         (mod.lessons||[]).forEach(function(lesson){
-          h+="<li><b>"+esc(lesson.title)+"</b><span class='objective'>"+esc(lesson.objective||"")+"</span><a href='https://www.youtube.com/watch?v="+encodeURIComponent(lesson.videoId)+"' target='_blank' rel='noopener'>Watch lesson ↗</a></li>";
+          h+="<li><b>"+esc(lesson.title)+"</b><span class='objective'>"+esc(lesson.objective||"")+"</span>";
+          if(lesson.keyTopics&&lesson.keyTopics.length)h+="<ul>"+lesson.keyTopics.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>";
+          h+="<a href='https://www.youtube.com/watch?v="+encodeURIComponent(lesson.videoId)+"' target='_blank' rel='noopener'>Watch lesson ↗</a></li>";
         });
         h+="</ol></details>";
       });
       h+="</div>";
+      if(c.course.finalRevision){h+="<div class='course'><h3>Final revision</h3><p>"+esc(c.course.finalRevision.summary||"")+"</p>";if(c.course.finalRevision.questions&&c.course.finalRevision.questions.length)h+="<b>Practice questions</b><ol>"+c.course.finalRevision.questions.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ol>";h+="</div>"}
     }
     if(c.courseError)h+="<p class='muted' style='margin-top:8px'>"+esc(c.courseError)+"</p>";
     h+="<textarea placeholder='Paste YouTube links, one per line'></textarea><div class='row' style='margin-top:8px'><button data-a='conv' "+(c.courseLoading?"disabled":"")+">"+(c.courseLoading?"Building course…":(c.course?"Rebuild course":"Convert to course"))+"</button></div></div>";
