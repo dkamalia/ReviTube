@@ -31,7 +31,7 @@ exports.handler = async (event) => {
   // Pasted text -> use it. Otherwise hand Gemini the public YouTube link to watch directly.
   const parts = pasted
     ? [{ text: "Material:\n" + pasted }]
-    : [{ fileData: { fileUri: "https://www.youtube.com/watch?v=" + id } }, { text: "Make the mind map from this video." }];
+    : [{ fileData: { mimeType: "video/mp4", fileUri: "https://www.youtube.com/watch?v=" + id } }, { text: "Analyze this public YouTube video and make a concise, accurate exam-revision mind map from its content." }];
 
   const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
   let resp;
@@ -50,9 +50,9 @@ exports.handler = async (event) => {
   }
   const d = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    const msg = (d.error && d.error.message) || resp.status;
-    const hint = pasted ? "" : " If this keeps happening, paste the transcript or your notes below.";
-    return out(502, { error: "AI request failed: " + msg + "." + hint });
+    const msg = (d.error && d.error.message) || ("HTTP " + resp.status);
+    const hint = pasted ? "" : " If this video is private, age-restricted, or unavailable to Gemini, paste its transcript or your notes below.";
+    return out(502, { error: "Gemini request failed (" + resp.status + "): " + msg + "." + hint });
   }
 
   try {
