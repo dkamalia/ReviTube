@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revision Buddy</title>
+<meta name="claude:search" content="A modern exam revision planner. Add chapters, rate confidence, set an exam date and get a daily plan. Paste YouTube links under a chapter to turn them into a mini video course with a watched checklist. Progress syncs between phone and computer when signed in.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f3f4fb;--card:#fff;--text:#161a2b;--muted:#6b7280;--line:#e8eaf3;--accent:#6366f1;--accent2:#8b5cf6;--soft:#eef0ff;--weak:#ef4444;--okay:#f59e0b;--strong:#22c55e;--shadow:0 4px 18px rgba(30,40,90,.07)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1019;--card:#171a27;--text:#eef0fa;--muted:#9ba3b8;--line:#262a3d;--soft:#22264a;--shadow:0 4px 18px rgba(0,0,0,.35)}}
+:root[data-theme="dark"]{--bg:#0e1019;--card:#171a27;--text:#eef0fa;--muted:#9ba3b8;--line:#262a3d;--soft:#22264a;--shadow:0 4px 18px rgba(0,0,0,.35)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*:before,*:after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+main{max-width:680px;margin:0 auto;padding:14px 14px 40px}
+.hero{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:22px;padding:20px;box-shadow:var(--shadow);margin-bottom:14px}
+.hero h1{margin:0;font-size:1.55rem;letter-spacing:-.02em}
+.hero p{margin:2px 0 14px;opacity:.85;font-size:.9rem}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:rgba(255,255,255,.18);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-size:1.4rem}
+.stat span{font-size:.78rem;opacity:.9}
+.bar{height:8px;background:rgba(255,255,255,.3);border-radius:99px;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;background:#fff;border-radius:99px;transition:width .3s}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+h2{font-size:.95rem;margin:0 0 10px;letter-spacing:.01em}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;flex:1;min-width:0}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0}
+textarea{width:100%;min-height:58px;resize:vertical;margin-top:10px}
+select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;flex:1;min-width:0}
+button{font:inherit;border:none;border-radius:12px;padding:10px 14px;cursor:pointer;font-weight:600;background:var(--accent);color:#fff}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:500;padding:7px 11px}
+.muted{color:var(--muted);font-size:.85rem}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{background:transparent;color:var(--muted);padding:6px 12px;font-size:.82rem;font-weight:600}
+.seg button.on.c0{background:var(--weak);color:#fff}.seg button.on.c1{background:var(--okay);color:#fff}.seg button.on.c2{background:var(--strong);color:#fff}
+.chead{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.ctitle{font-weight:700}
+.done .ctitle{text-decoration:line-through;color:var(--muted)}
+.chk{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+.lesson{display:flex;align-items:center;gap:10px;padding:9px 12px;margin-top:8px;background:var(--soft);border-radius:12px}
+.lesson a{margin-left:auto;color:var(--accent);font-weight:700;text-decoration:none}
+.plan div{padding:7px 0;border-bottom:1px solid var(--line)}
+.plan div:last-child{border:none}
+.dot{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px}
+#sync{font-size:.75rem;opacity:.9}
+</style>
+</head>
+<body>
+<main>
+<div class="hero">
+  <h1>Revision Buddy</h1>
+  <p>Plan smart. Revise calmly. <span id="sync"></span></p>
+  <div class="stats">
+    <div class="stat"><b id="dl">–</b><span>days to exam</span></div>
+    <div class="stat"><b id="pc">0%</b><span id="pt">chapters revised</span></div>
+  </div>
+  <div class="bar"><i id="prog" style="width:0%"></i></div>
+</div>
+
+<div class="card">
+  <h2>Exam date</h2>
+  <input type="date" id="exam" style="width:100%">
+</div>
+
+<div class="card">
+  <h2>Today’s plan</h2>
+  <div id="today" class="plan muted">Add chapters and an exam date to see your plan.</div>
+</div>
+
+<div class="card">
+  <h2>Add a chapter</h2>
+  <input id="cname" placeholder="Chapter name" style="width:100%">
+  <div class="row" style="margin-top:10px">
+    <select id="ccls"><option value="">Class</option><option>Class 6</option><option>Class 7</option><option>Class 8</option><option>Class 9</option><option>Class 10</option><option>Class 11</option><option>Class 12</option></select>
+    <select id="csub"><option value="">Subject</option><option>Maths</option><option>Science</option><option>Physics</option><option>Chemistry</option><option>History</option><option>Geography</option><option>English</option><option>Hindi</option><option>Computer</option></select>
+  </div>
+  <textarea id="clinks" placeholder="Paste YouTube links (optional), one per line"></textarea>
+  <div class="row" style="margin-top:10px;justify-content:space-between">
+    <div class="seg" id="newconf"><button class="c0" data-v="0">Weak</button><button class="c1 on" data-v="1">Okay</button><button class="c2" data-v="2">Strong</button></div>
+    <button id="add">Add chapter</button>
+  </div>
+</div>
+
+<div id="list"></div>
+
+<div class="card"><h2>Full plan</h2><div id="plan" class="plan muted"></div></div>
+<p class="muted">Paste YouTube links under a chapter and press Convert to course. Videos open on YouTube.</p>
+</main>
+
+<script>
+var S={exam:"",ch:[]}, T=0, newConf=1, ref=null, ready=false, tm=null;
+var NAMES=["Weak","Okay","Strong"];
+function setSync(t){document.getElementById("sync").textContent=t?"· "+t:""}
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function ytId(u){var m=u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);return m?m[1]:null}
+function addLinks(c,text){text.split(/\s+/).forEach(function(u){var id=ytId(u);if(id&&!c.videos.some(function(v){return v.id===id}))c.videos.push({id:id,w:false})})}
+function loadLocal(){try{var r=localStorage.getItem("rb2");if(r){var o=JSON.parse(r);S=o.s;T=o.t||0}else{var old=localStorage.getItem("rb1");if(old){S=JSON.parse(old)}}}catch(e){}}
+function saveLocal(){try{localStorage.setItem("rb2",JSON.stringify({s:S,t:T}))}catch(e){}}
+function push(){
+  if(!ref||!ready)return;
+  clearTimeout(tm);
+  tm=setTimeout(function(){
+    ref.set({json:JSON.stringify(S),t:T}).then(function(){setSync("Synced")}).catch(function(){setSync("Saved on this device")});
+  },600);
+}
+function save(){T=Date.now();saveLocal();push()}
+
+function daysLeft(){
+  if(!S.exam)return null;
+  var t=new Date();t.setHours(0,0,0,0);
+  return Math.max(0,Math.round((new Date(S.exam+"T00:00:00")-t)/86400000));
+}
+function pending(){return S.ch.filter(function(c){return !c.done}).sort(function(a,b){return a.conf-b.conf})}
+function render(){
+  document.getElementById("exam").value=S.exam||"";
+  var dl=daysLeft();
+  document.getElementById("dl").textContent=dl===null?"–":dl;
+  var total=S.ch.length,done=S.ch.filter(function(c){return c.done}).length,pc=total?Math.round(done/total*100):0;
+  document.getElementById("pc").textContent=pc+"%";
+  document.getElementById("pt").textContent=total?(done+" of "+total+" revised"):"no chapters yet";
+  document.getElementById("prog").style.width=pc+"%";
+
+  var p=pending(),days=Math.max(1,dl||1),per=Math.ceil(p.length/days)||1;
+  var today=document.getElementById("today"),plan=document.getElementById("plan");
+  function item(c){return "<div><span class='dot' style='background:var(--"+["weak","okay","strong"][c.conf]+")'></span>"+esc(c.name)+(c.sub?" <span class='muted'>"+esc(c.sub)+"</span>":"")+"</div>"}
+  if(!p.length){today.innerHTML=total?"All chapters revised. Great work!":"Add chapters and an exam date to see your plan.";plan.innerHTML=""}
+  else{
+    today.innerHTML=p.slice(0,per).map(item).join("");
+    var out="",shown=Math.min(days,14);
+    for(var i=0;i<shown;i++){var part=p.slice(i*per,(i+1)*per);if(!part.length)break;out+="<div><b>Day "+(i+1)+"</b> · "+part.map(function(c){return esc(c.name)}).join(", ")+"</div>"}
+    plan.innerHTML=out;
+  }
+
+  var h="";
+  S.ch.forEach(function(c){
+    var w=c.videos.filter(function(v){return v.w}).length;
+    h+="<div class='card "+(c.done?"done":"")+"' data-id='"+c.id+"'>"+
+      "<div class='chead'><label class='row' style='flex-wrap:nowrap'><input type='checkbox' class='chk' style='flex:none' data-a='done' "+(c.done?"checked":"")+"><span><span class='ctitle'>"+esc(c.name)+"</span>"+((c.cls||c.sub)?"<br><span class='muted'>"+esc([c.cls,c.sub].filter(Boolean).join(" · "))+"</span>":"")+"</span></label>"+
+      "<button class='ghost' data-a='del'>Delete</button></div>"+
+      "<div class='seg' style='margin-top:12px;width:fit-content'>"+NAMES.map(function(n,i){return "<button class='c"+i+(i===c.conf?" on":"")+"' data-a='conf' data-v='"+i+"'>"+n+"</button>"}).join("")+"</div>";
+    c.videos.forEach(function(v,i){
+      h+="<div class='lesson'><input type='checkbox' class='chk' style='flex:none' data-a='watch' data-i='"+i+"' "+(v.w?"checked":"")+"><span>Lesson "+(i+1)+"</span><a href='https://www.youtube.com/watch?v="+v.id+"' target='_blank' rel='noopener'>Watch ▶</a></div>";
+    });
+    if(c.videos.length)h+="<div class='muted' style='margin-top:6px'>"+w+" of "+c.videos.length+" lessons watched</div>";
+    h+="<textarea placeholder='Paste YouTube links, one per line'></textarea><div class='row' style='margin-top:8px'><button data-a='conv'>Convert to course</button></div></div>";
+  });
+  document.getElementById("list").innerHTML=h;
+}
+
+document.getElementById("exam").addEventListener("change",function(e){S.exam=e.target.value;save();render()});
+document.getElementById("newconf").addEventListener("click",function(e){
+  var v=e.target.getAttribute("data-v");if(v===null)return;newConf=+v;
+  Array.prototype.forEach.call(this.children,function(b){b.classList.toggle("on",b.getAttribute("data-v")===v)});
+});
+document.getElementById("add").addEventListener("click",function(){
+  var n=document.getElementById("cname").value.trim();if(!n)return;
+  var nc={id:Date.now()+Math.floor(Math.random()*1000),name:n,sub:document.getElementById("csub").value,cls:document.getElementById("ccls").value,conf:newConf,done:false,videos:[]};
+  addLinks(nc,document.getElementById("clinks").value);
+  S.ch.push(nc);
+  document.getElementById("cname").value="";document.getElementById("clinks").value="";save();render();
+});
+function findCh(el){var card=el.closest(".card[data-id]");if(!card)return null;var id=+card.getAttribute("data-id");return S.ch.filter(function(c){return c.id===id})[0]}
+document.getElementById("list").addEventListener("click",function(e){
+  var a=e.target.getAttribute("data-a"),c=findCh(e.target);if(!c||!a)return;
+  if(a==="del"){S.ch=S.ch.filter(function(x){return x!==c});save();render()}
+  else if(a==="conv"){
+    var ta=e.target.closest(".card").querySelector("textarea");
+    addLinks(c,ta.value);
+    save();render();
+  }
+  else if(a==="conf"){c.conf=+e.target.getAttribute("data-v");save();render()}
+  else if(a==="done"){c.done=e.target.checked;save();render()}
+  else if(a==="watch"){c.videos[+e.target.getAttribute("data-i")].w=e.target.checked;save();render()}
+});
+
+async function initSync(){
+  try{
+    if(!window.claude||!claude.use){setSync("Saved on this device");return}
+    var user=await claude.use("user"),db=await claude.use("db");
+    if(!user||!db){setSync("Saved on this device");return}
+    var id=await user.id();
+    ref=db.doc("data/users/"+id+"/app");
+    var timer=setTimeout(function(){if(!ready)setSync("Saved on this device")},10000);
+    ref.onSnapshot(function(snap){
+      var cache=snap.metadata&&snap.metadata.fromCache, rt=0;
+      if(snap.exists){
+        var d=snap.data();rt=d.t||0;
+        if(rt>T){try{S=JSON.parse(d.json);T=rt;saveLocal();render()}catch(e){}}
+      }
+      if(!cache){
+        ready=true;clearTimeout(timer);setSync("Synced");
+        if(T>rt&&(S.ch.length||S.exam))push();
+      }
+    },function(){setSync("Saved on this device")});
+  }catch(e){setSync("Saved on this device")}
+}
+loadLocal();render();initSync();
+</script>
+</body>
+</html>
