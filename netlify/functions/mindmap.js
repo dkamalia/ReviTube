@@ -70,7 +70,7 @@ exports.handler = async (event) => {
     "Create 6 to 9 meaningful main branches, with 4 to 7 detailed child points under each branch when the source supports them. " +
     "Do NOT output bare topic names or keywords. Every child must be a useful mini-note: usually 1 to 3 complete sentences explaining the concept, definition, reasoning, steps, or example. " +
     "Include definitions, quantities and SI units, formulas, symbol meanings, sign conventions, derivations, graph interpretations, solved-example reasoning, and exam-relevant distinctions whenever present. " +
-    "Keep each child point concise but detailed (about 20 to 45 words where the source allows). Use the same language as the material. Do not invent facts or repeat points.";
+    "Keep each child point concise but detailed (about 20 to 45 words where the source allows). ALWAYS write the title, branch labels, and every child point in clear, natural ENGLISH, even if the transcript is in Hindi or another language. Translate the meaning accurately into English; do not answer in the transcript's original language. Do not invent facts or repeat points.";
 
   try {
     const transcript = await fetchTranscript(id, pasted);
