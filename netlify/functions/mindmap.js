@@ -12,10 +12,14 @@ const out = (code, obj) => ({
 const str = (x, n) => String(x || "").trim().slice(0, n);
 
 const SYSTEM =
-  "You turn study material into a mind map for exam revision. Reply with ONLY a JSON object in this exact shape: " +
-  '{"title":"short topic title","branches":[{"label":"main idea","children":["key point","key point"]}]}. ' +
-  "Use 4 to 7 branches and 2 to 5 children per branch. Keep every label under 12 words, in the same language as the material. " +
-  "Cover the key definitions, formulas, steps and examples. Do not invent facts that are not in the material.";
+  "You are an expert teacher creating detailed, exam-ready mind maps from study material. Reply with ONLY a JSON object in this exact shape: " +
+  '{"title":"short topic title","branches":[{"label":"main concept","children":["detailed explanation with meaning, context and relevant facts"]}]}. ' +
+  "Create 6 to 9 meaningful main branches, with 4 to 7 detailed child points under each branch when the source supports them. " +
+  "Do NOT output a bare list of topic names or keywords. Every child must be a useful mini-note: usually 1 to 3 complete sentences explaining the concept, definition, reasoning, steps, or example. " +
+  "Include all important definitions, physical quantities and SI units, formulas, meanings of symbols, sign conventions, derivations in logical steps, graph interpretations (slope and area), solved-example reasoning, and exam-relevant distinctions whenever they appear in the source. " +
+  "Write formulas clearly in plain text using symbols such as Δx, v, a, t, u, and superscripts where possible. Explain what a formula means and when it applies. " +
+  "Keep each child point concise but detailed (about 20 to 45 words where the source allows). Use the same language as the material. " +
+  "Organize related details under the correct main branch. Do not repeat points, do not invent facts, and do not add information that is not supported by the supplied material. If the source does not explain a detail, omit it rather than guessing.";
 
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") return out(405, { error: "Use POST." });
@@ -57,7 +61,7 @@ exports.handler = async (event) => {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM }] },
             contents: [{ role: "user", parts }],
-            generationConfig: { responseMimeType: "application/json" },
+            generationConfig: { responseMimeType: "application/json", maxOutputTokens: 8192 },
           }),
         });
       } catch (e) {
@@ -101,7 +105,7 @@ exports.handler = async (event) => {
     const map = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
     const branches = (map.branches || []).slice(0, 8).map((b) => ({
       label: str(b.label, 120),
-      children: (b.children || []).slice(0, 6).map((c) => str(c, 160)).filter(Boolean),
+      children: (b.children || []).slice(0, 7).map((c) => str(c, 500)).filter(Boolean),
     })).filter((b) => b.label);
     if (!branches.length) throw new Error("empty");
     return out(200, { title: str(map.title, 120), branches });
