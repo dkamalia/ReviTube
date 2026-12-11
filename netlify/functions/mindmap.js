@@ -33,26 +33,66 @@ exports.handler = async (event) => {
     ? [{ text: "Material:\n" + pasted }]
     : [{ fileData: { mimeType: "video/mp4", fileUri: "https://www.youtube.com/watch?v=" + id } }, { text: "Analyze this public YouTube video and make a concise, accurate exam-revision mind map from its content." }];
 
-  const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
-  let resp;
-  try {
-    resp = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM }] },
-        contents: [{ role: "user", parts }],
-        generationConfig: { responseMimeType: "application/json" },
-      }),
-    });
-  } catch (e) {
-    return out(502, { error: "Couldn’t reach the AI service." });
+  // Try the configured model first, then stable fallback models. A 503 is
+  // usually temporary capacity pressure, not a problem with the video itself.
+  const primaryModel = process.env.GEMINI_MODEL || "gemini-flash-latest";
+  const fallbackModels = (process.env.GEMINI_FALLBACK_MODELS || "gemini-3.8-flash,gemini-3.5-flash-lite")
+    .split(",").map((m) => m.trim()).filter(Boolean);
+  const models = [primaryModel, ...fallbackModels.filter((m) => m !== primaryModel)];
+  const retryable = new Set([429, 500, 502, 503, 504]);
+  let d = {};
+  let lastStatus = 0;
+  let lastMessage = "The AI service is temporarily unavailable.";
+  let successful = false;
+
+  for (const model of models) {
+    // Give the primary model one brief retry on temporary service errors.
+    const attempts = model === primaryModel ? 2 : 1;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      let resp;
+      try {
+        resp = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM }] },
+            contents: [{ role: "user", parts }],
+            generationConfig: { responseMimeType: "application/json" },
+          }),
+        });
+      } catch (e) {
+        lastStatus = 0;
+        lastMessage = "Could not reach Google's AI service.";
+        break;
+      }
+
+      d = await resp.json().catch(() => ({}));
+      if (resp.ok) {
+        successful = true;
+        break;
+      }
+
+      lastStatus = resp.status;
+      lastMessage = (d.error && d.error.message) || ("HTTP " + resp.status);
+      if (!retryable.has(resp.status)) {
+        // Invalid key, unsupported model, malformed request, etc. won't improve
+        // by retrying the same model. Try the next configured fallback instead.
+        break;
+      }
+      if (attempt + 1 < attempts) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      }
+    }
+    if (successful) break;
+    // Continue to the next model for transient capacity errors or model-specific
+    // failures. Non-retryable account/request errors will be surfaced below.
+    if (lastStatus && !retryable.has(lastStatus)) break;
   }
-  const d = await resp.json().catch(() => ({}));
-  if (!resp.ok) {
-    const msg = (d.error && d.error.message) || ("HTTP " + resp.status);
+
+  if (!successful) {
     const hint = pasted ? "" : " If this video is private, age-restricted, or unavailable to Gemini, paste its transcript or your notes below.";
-    return out(502, { error: "Gemini request failed (" + resp.status + "): " + msg + "." + hint });
+    const statusText = lastStatus ? " (" + lastStatus + ")" : "";
+    return out(502, { error: "Gemini is temporarily unavailable" + statusText + ": " + lastMessage + ". ReviTube tried its fallback models; please try again shortly." + hint });
   }
 
   try {
