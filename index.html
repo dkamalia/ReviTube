@@ -190,15 +190,15 @@ function wrap(t,n){
   var w=String(t).split(/\s+/),lines=[],cur="";
   w.forEach(function(x){if(cur&&(cur+" "+x).length>n){lines.push(cur);cur=x}else cur=(cur+" "+x).trim()});
   if(cur)lines.push(cur);
-  if(lines.length>4){lines=lines.slice(0,4);lines[3]=lines[3]+"…"}
+  if(lines.length>8){lines=lines.slice(0,8);lines[7]=lines[7]+"…"}
   return lines;
 }
 function drawMap(title,br){
-  var lh=17,pad=10,gap=10,bgap=22,rw=160,bw=170,cw=210,sx=50;
+  var lh=16,pad=9,gap=10,bgap=22,rw=160,bw=180,cw=280,sx=50;
   function box(txt,n,w){var l=wrap(txt,n);return {l:l,w:w,h:l.length*lh+pad*2}}
   var root=box(title||"Mind map",18,rw),y0=10,items=[];
   br.forEach(function(b,i){
-    var bn=box(b.label,20,bw),kids=(b.children||[]).map(function(k){return box(k,26,cw)});
+    var bn=box(b.label,20,bw),kids=(b.children||[]).map(function(k){return box(k,38,cw)});
     var kt=kids.reduce(function(s,k){return s+k.h},0)+gap*Math.max(0,kids.length-1);
     var bh=Math.max(kt,bn.h),ky=y0+(bh-kt)/2;
     kids.forEach(function(k){k.y=ky;ky+=k.h+gap});
