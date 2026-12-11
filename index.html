@@ -53,6 +53,54 @@ button.ghost{background:transparent;color:var(--muted);border:1px solid var(--li
 #mm{position:fixed;inset:0;z-index:50;background:rgba(10,12,25,.55);display:flex;align-items:flex-end;justify-content:center}
 #mm[hidden]{display:none}
 .mmbox{background:var(--card);color:var(--text);width:100%;max-width:900px;max-height:90%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+
+/* Responsive layout: phones, small tablets, and touch screens */
+html { -webkit-text-size-adjust: 100%; }
+body { min-width: 320px; }
+button, input, select, textarea { max-width: 100%; }
+button, .lesson a { touch-action: manipulation; }
+button { min-height: 42px; }
+input, select, textarea { font-size: 16px; } /* Prevent iOS Safari from zooming on focus */
+#list, .card, .course, .lesson { min-width: 0; }
+.course { overflow-wrap: anywhere; }
+.course details { min-width: 0; }
+.course summary { overflow-wrap: anywhere; }
+.lesson { min-width: 0; flex-wrap: wrap; }
+.lesson .lt { flex: 1 1 150px; }
+.lesson .rv { margin-left: 0; }
+#mm { padding: 0; }
+.mmbox { width: min(100%, 900px); overscroll-behavior: contain; }
+@media (max-width: 600px) {
+  main { width: 100%; max-width: 100%; padding: 10px 10px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .hero { border-radius: 18px; padding: 17px; }
+  .hero h1 { font-size: 1.4rem; }
+  .card { padding: 13px; border-radius: 15px; }
+  .row { gap: 8px; }
+  .row > input, .row > select { flex: 1 1 135px; }
+  #newconf { max-width: 100%; }
+  #newconf button { padding: 7px 9px; }
+  #add { flex: 1 1 125px; }
+  .chead { align-items: flex-start; }
+  .chead > .row { min-width: 0; }
+  .ctitle { overflow-wrap: anywhere; }
+  .lesson { gap: 8px; padding: 10px; }
+  .lesson .lt { flex-basis: calc(100% - 12px); white-space: normal; overflow-wrap: anywhere; }
+  .lesson .rv { margin-left: 0; }
+  .lesson a { margin-left: auto; padding: 7px 2px; }
+  .course { padding: 11px; }
+  .course ol, .course ul { padding-left: 20px; }
+  .mmbox { max-height: 92dvh; padding: 14px 12px calc(14px + env(safe-area-inset-bottom, 0px)); border-radius: 18px 18px 0 0; }
+  #mmx { min-width: 64px; }
+}
+@media (max-width: 380px) {
+  main { padding-left: 8px; padding-right: 8px; }
+  .stats { gap: 7px; }
+  .stat { padding: 9px; }
+  .stat b { font-size: 1.2rem; }
+  .seg button { padding-left: 8px; padding-right: 8px; }
+  .card { padding: 11px; }
+}
+
 </style>
 </head>
 <body>
