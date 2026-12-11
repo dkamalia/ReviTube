@@ -1,25 +1,53 @@
-// Netlify Function: turn one public YouTube video into a structured multi-lesson course.
+// ReviTube: turn one YouTube video into a structured multi-lesson course.
+// Required Netlify env vars: SUPADATA_API_KEY and GROQ_API_KEY.
 const out = (code, obj) => ({
   statusCode: code,
   headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   body: JSON.stringify(obj),
 });
 const clean = (value, max = 500) => String(value || "").trim().slice(0, max);
-const parseJson = (value) => {
-  const start = value.indexOf("{");
-  const end = value.lastIndexOf("}");
-  if (start < 0 || end < start) throw new Error("Gemini returned an invalid course response.");
-  return JSON.parse(value.slice(start, end + 1));
-};
 const seconds = (value) => {
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
 };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function fetchTranscript(videoId) {
+  const apiKey = process.env.SUPADATA_API_KEY;
+  if (!apiKey) throw new Error("SUPADATA_API_KEY is not configured in Netlify.");
+  const videoUrl = "https://www.youtube.com/watch?v=" + videoId;
+  const response = await fetch("https://api.supadata.ai/v1/transcript?url=" + encodeURIComponent(videoUrl) + "&mode=auto&text=true", {
+    headers: { "x-api-key": apiKey }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 202 && data.jobId) {
+    for (let i = 0; i < 8; i++) {
+      await sleep(1500);
+      const job = await fetch("https://api.supadata.ai/v1/transcript/" + encodeURIComponent(data.jobId), {
+        headers: { "x-api-key": apiKey }
+      });
+      const jobData = await job.json().catch(() => ({}));
+      if (jobData.status === "completed") {
+        const text = typeof jobData.content === "string" ? jobData.content : "";
+        if (text.trim()) return text;
+        throw new Error("No speech could be detected in this video.");
+      }
+      if (jobData.status === "failed") throw new Error(jobData.error || "Automatic audio transcription failed.");
+    }
+    throw new Error("This video needs extra time for automatic transcription. Please try again in a minute.");
+  }
+  if (!response.ok) throw new Error(data.message || data.error || ("Transcript service returned HTTP " + response.status + "."));
+  const text = typeof data.content === "string"
+    ? data.content
+    : Array.isArray(data.content) ? data.content.map((part) => part.text || "").join(" ") : "";
+  if (!text.trim()) throw new Error("No transcript or spoken audio could be extracted from this video.");
+  return text;
+}
 
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") return out(405, { error: "Use POST." });
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return out(500, { error: "GEMINI_API_KEY is not set in Netlify." });
+  const groqKey = process.env.GROQ_API_KEY;
+  if (!groqKey) return out(500, { error: "GROQ_API_KEY is not set in Netlify." });
 
   let body;
   try { body = JSON.parse(event.body || "{}"); }
@@ -36,57 +64,41 @@ exports.handler = async (event) => {
   const video = { id: clean(videos[0] && videos[0].id, 11), title: clean(videos[0] && videos[0].title, 180) };
   if (!/^[\w-]{11}$/.test(video.id)) return out(400, { error: "The YouTube link is invalid. Add one valid video link." });
 
-  const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
   const prompt = [
-    "You are an expert teacher and instructional designer. Watch the supplied single public YouTube video and turn the teaching content in THIS VIDEO into a complete, structured mini-course.",
+    "You are an expert teacher and instructional designer. Turn the supplied transcript from THIS ONE VIDEO into a complete, structured mini-course.",
     'Return ONLY valid JSON in this exact shape: {"title":"course title","overview":"course overview","prerequisites":["prior knowledge"],"learningOutcomes":["measurable outcome"],"modules":[{"title":"module title","description":"what this module teaches","lessons":[{"title":"lesson title","objective":"what the learner will be able to do","keyTopics":["detailed explanation, definition, formula or example"],"startTimeSeconds":0,"endTimeSeconds":300}]}],"finalRevision":{"summary":"course recap","questions":["practice question"]}}.',
-    "CRITICAL: There is exactly ONE source video. Split its contents into 4 to 10 distinct, logically ordered lessons based on changes in concept or teaching section. Group related lessons into 2 to 5 modules. Do not create one lesson per video and do not ask for or invent additional videos.",
-    "Every lesson must cover a meaningful teachable section of the SAME video. Give each lesson a specific title, a useful learning objective, and 3 to 7 detailed keyTopics. Do not use vague topic-only labels.",
-    "Use startTimeSeconds and endTimeSeconds for the approximate location of each lesson in the source video. Use timestamps only when they can be grounded in the video; otherwise use null. Keep lesson ranges in chronological order and avoid overlapping ranges where possible.",
-    "Include definitions, formulas and symbol meanings, derivation steps, graph interpretations, worked examples and common misconceptions whenever they are actually taught in the video. Do not invent content.",
+    "There is exactly ONE source video. Split it into 4 to 10 distinct, logically ordered lessons based on changes in concept or teaching section. Group related lessons into 2 to 5 modules.",
+    "Every lesson must cover a meaningful teachable section of the SAME video. Give each lesson a specific title, useful learning objective, and 3 to 7 detailed keyTopics. Do not use vague topic-only labels.",
+    "If transcript timestamps are unavailable, set startTimeSeconds and endTimeSeconds to null. Never invent timestamps. Keep lesson ranges chronological and avoid overlap where possible.",
+    "Include definitions, formulas and symbol meanings, derivation steps, graph interpretations, worked examples and common misconceptions whenever taught. Do not invent content.",
     "Include 3 to 6 prerequisites only if genuinely needed, 4 to 8 learning outcomes, and 5 to 8 exam-style revision questions. Keep the level appropriate for " + (className || "the student") + " and subject " + (subject || "the supplied chapter") + ".",
     "Chapter: " + chapter,
-    "Video title supplied by the user (use as a clue, not as a substitute for watching): " + (video.title || "Not supplied")
+    "Video title: " + (video.title || "Not supplied")
   ].join("\n\n");
 
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 45000);
-    let response;
-    try {
-      response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
-        {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-goog-api-key": key },
-          signal: controller.signal,
-          body: JSON.stringify({
-            contents: [{
-              role: "user",
-              parts: [
-                { fileData: { mimeType: "video/mp4", fileUri: "https://www.youtube.com/watch?v=" + video.id } },
-                { text: prompt }
-              ]
-            }],
-            generationConfig: { responseMimeType: "application/json", maxOutputTokens: 8192 }
-          })
-        }
-      );
-    } finally {
-      clearTimeout(timer);
-    }
-
+    const transcript = await fetchTranscript(video.id);
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", "Authorization": "Bearer " + groqKey },
+      body: JSON.stringify({
+        model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+        messages: [
+          { role: "system", content: "You are a precise curriculum designer. Return only valid JSON matching the requested schema. Ground every lesson in the provided transcript." },
+          { role: "user", content: prompt + "\n\nVIDEO TRANSCRIPT:\n" + transcript.slice(0, 100000) }
+        ],
+        response_format: { type: "json_object" },
+        max_completion_tokens: 8192
+      })
+    });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const message = data.error && data.error.message || ("Gemini returned HTTP " + response.status + ".");
-      return out(response.status === 429 ? 429 : response.status === 503 || response.status === 504 ? 503 : 502, {
-        error: message + " (Gemini HTTP " + response.status + ")"
-      });
+      const message = data.error && data.error.message || ("Groq returned HTTP " + response.status + ".");
+      return out(response.status === 429 ? 429 : 502, { error: message });
     }
-
-    const raw = ((data.candidates || [])[0]?.content?.parts || []).map((part) => part.text || "").join("");
-    if (!raw) throw new Error("Gemini returned an empty course. Try again.");
-    const result = parseJson(raw);
+    const raw = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (!raw) throw new Error("Groq returned an empty course.");
+    const result = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
     const modules = (Array.isArray(result.modules) ? result.modules : []).slice(0, 6).map((module) => ({
       title: clean(module.title, 180),
       description: clean(module.description, 600),
@@ -101,7 +113,7 @@ exports.handler = async (event) => {
     })).filter((module) => module.title && module.lessons.length);
 
     const lessonCount = modules.reduce((sum, module) => sum + module.lessons.length, 0);
-    if (lessonCount < 2) throw new Error("Gemini couldn't split this video into multiple lessons. Try a longer video with several distinct topics.");
+    if (lessonCount < 2) throw new Error("The AI couldn't split this video into multiple lessons. Try a longer video with several distinct topics.");
     const course = {
       title: clean(result.title, 180) || chapter,
       overview: clean(result.overview, 1200),
@@ -115,9 +127,6 @@ exports.handler = async (event) => {
     };
     return out(200, { course, videos: [{ id: video.id, title: video.title }] });
   } catch (error) {
-    const message = error.name === "AbortError"
-      ? "Gemini took too long to analyse this video. Try again later."
-      : (error.message || "Course generation failed.");
-    return out(502, { error: message });
+    return out(502, { error: error.message || "Course generation failed." });
   }
 };
