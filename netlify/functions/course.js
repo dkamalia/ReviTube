@@ -11,6 +11,22 @@ const seconds = (value) => {
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function stamp(ms) {
+  const total = Math.max(0, Math.floor(Number(ms || 0) / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  return [h, m, sec].map((n) => String(n).padStart(2, "0")).join(":");
+}
+function transcriptText(content) {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content.map((part) => {
+    const text = String(part && part.text || "").trim();
+    if (!text) return "";
+    return "[" + stamp(part.offset) + "] " + text;
+  }).filter(Boolean).join("\\n");
+}
 function fitTranscript(text, maxChars = 10000) {
   const value = String(text || "").trim();
   if (value.length <= maxChars) return value;
@@ -28,7 +44,7 @@ async function fetchTranscript(videoId) {
   const apiKey = process.env.SUPADATA_API_KEY;
   if (!apiKey) throw new Error("SUPADATA_API_KEY is not configured in Netlify.");
   const videoUrl = "https://www.youtube.com/watch?v=" + videoId;
-  const response = await fetch("https://api.supadata.ai/v1/transcript?url=" + encodeURIComponent(videoUrl) + "&mode=auto&text=true", {
+  const response = await fetch("https://api.supadata.ai/v1/transcript?url=" + encodeURIComponent(videoUrl) + "&mode=auto&text=false", {
     headers: { "x-api-key": apiKey }
   });
   const data = await response.json().catch(() => ({}));
@@ -40,7 +56,7 @@ async function fetchTranscript(videoId) {
       });
       const jobData = await job.json().catch(() => ({}));
       if (jobData.status === "completed") {
-        const text = typeof jobData.content === "string" ? jobData.content : "";
+        const text = transcriptText(jobData.content);
         if (text.trim()) return text;
         throw new Error("No speech could be detected in this video.");
       }
@@ -49,9 +65,7 @@ async function fetchTranscript(videoId) {
     throw new Error("This video needs extra time for automatic transcription. Please try again in a minute.");
   }
   if (!response.ok) throw new Error(data.message || data.error || ("Transcript service returned HTTP " + response.status + "."));
-  const text = typeof data.content === "string"
-    ? data.content
-    : Array.isArray(data.content) ? data.content.map((part) => part.text || "").join(" ") : "";
+  const text = transcriptText(data.content);
   if (!text.trim()) throw new Error("No transcript or spoken audio could be extracted from this video.");
   return text;
 }
@@ -79,9 +93,9 @@ exports.handler = async (event) => {
   const prompt = [
     "You are an expert teacher and instructional designer. Turn the supplied transcript from THIS ONE VIDEO into a complete, structured mini-course.",
     'Return ONLY valid JSON in this exact shape: {"title":"course title","overview":"course overview","prerequisites":["prior knowledge"],"learningOutcomes":["measurable outcome"],"modules":[{"title":"module title","description":"what this module teaches","lessons":[{"title":"lesson title","objective":"what the learner will be able to do","keyTopics":["detailed explanation, definition, formula or example"],"startTimeSeconds":0,"endTimeSeconds":300}]}],"finalRevision":{"summary":"course recap","questions":["practice question"]}}.',
-    "There is exactly ONE source video. Split it into 4 to 8 distinct, logically ordered lessons based on changes in concept or teaching section. Group related lessons into 2 to 4 modules.",
+    "There is exactly ONE source video. Split it into 4 to 8 distinct, logically ordered lessons based on changes in concept or teaching section. Group related lessons into 2 to 4 modules. Each lesson must correspond to a playable time range in the original video.",
     "Every lesson must cover a meaningful teachable section of the SAME video. Give each lesson a specific title, a concise learning objective, and 2 to 4 useful keyTopics. Do not use vague topic-only labels. Keep the JSON concise and complete.",
-    "If transcript timestamps are unavailable, set startTimeSeconds and endTimeSeconds to null. Never invent timestamps. Keep lesson ranges chronological and avoid overlap where possible.",
+    "The transcript includes source timestamps in [HH:MM:SS] format. Use these timestamps to divide the video into lesson sections. Set each startTimeSeconds to the nearest relevant timestamp at the beginning of that lesson and endTimeSeconds to the timestamp where the next lesson begins. Convert HH:MM:SS to seconds. Keep ranges chronological and non-overlapping. Never invent a timestamp that is not supported by the transcript. If timestamps are genuinely absent, use null.",
     "Include definitions, formulas and symbol meanings, derivation steps, graph interpretations, worked examples and common misconceptions whenever taught. Do not invent content.",
     "Include up to 4 prerequisites only if genuinely needed, 4 to 6 learning outcomes, and 4 to 5 exam-style revision questions. Keep the level appropriate for " + (className || "the student") + " and subject " + (subject || "the supplied chapter") + ".",
     "Chapter: " + chapter,
