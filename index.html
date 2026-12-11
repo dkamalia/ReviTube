@@ -49,6 +49,7 @@ button.ghost{background:transparent;color:var(--muted);border:1px solid var(--li
 .lesson .lt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lesson .rv{margin-left:auto;padding:6px 11px;font-size:.82rem}
 .lesson .rv+a{margin-left:0}
+.course{margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}.course h3{font-size:.95rem;margin:0 0 6px}.course p{margin:5px 0 10px}.course details{border-top:1px solid var(--line);padding:9px 0}.course summary{font-weight:700;cursor:pointer}.course li{margin:7px 0}.course .objective{display:block;color:var(--muted);font-size:.84rem}.course a{color:var(--accent);font-weight:600;text-decoration:none}
 #mm{position:fixed;inset:0;z-index:50;background:rgba(10,12,25,.55);display:flex;align-items:flex-end;justify-content:center}
 #mm[hidden]{display:none}
 .mmbox{background:var(--card);color:var(--text);width:100%;max-width:900px;max-height:90%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
@@ -152,7 +153,20 @@ function render(){
       h+="<div class='lesson'><input type='checkbox' class='chk' style='flex:none' data-a='watch' data-i='"+i+"' "+(v.w?"checked":"")+"><span class='lt'>Lesson "+(i+1)+(v.title?" <span class='muted'>· "+esc(v.title)+"</span>":"")+"</span><button class='rv' data-a='revise' data-i='"+i+"'>Revise</button><a href='https://www.youtube.com/watch?v="+v.id+"' target='_blank' rel='noopener'>Watch ▶</a></div>";
     });
     if(c.videos.length)h+="<div class='muted' style='margin-top:6px'>"+w+" of "+c.videos.length+" lessons watched</div>";
-    h+="<textarea placeholder='Paste YouTube links, one per line'></textarea><div class='row' style='margin-top:8px'><button data-a='conv'>Convert to course</button></div></div>";
+    if(c.course){
+      h+="<div class='course'><h3>"+esc(c.course.title||c.name)+"</h3><p>"+esc(c.course.overview||"")+"</p>";
+      if(c.course.learningOutcomes&&c.course.learningOutcomes.length)h+="<b>By the end, you should be able to:</b><ul>"+c.course.learningOutcomes.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>";
+      (c.course.modules||[]).forEach(function(mod,i){
+        h+="<details "+(i===0?"open":"")+"><summary>Module "+(i+1)+": "+esc(mod.title)+"</summary><p class='muted'>"+esc(mod.description||"")+"</p><ol>";
+        (mod.lessons||[]).forEach(function(lesson){
+          h+="<li><b>"+esc(lesson.title)+"</b><span class='objective'>"+esc(lesson.objective||"")+"</span><a href='https://www.youtube.com/watch?v="+encodeURIComponent(lesson.videoId)+"' target='_blank' rel='noopener'>Watch lesson ↗</a></li>";
+        });
+        h+="</ol></details>";
+      });
+      h+="</div>";
+    }
+    if(c.courseError)h+="<p class='muted' style='margin-top:8px'>"+esc(c.courseError)+"</p>";
+    h+="<textarea placeholder='Paste YouTube links, one per line'></textarea><div class='row' style='margin-top:8px'><button data-a='conv' "+(c.courseLoading?"disabled":"")+">"+(c.courseLoading?"Building course…":(c.course?"Rebuild course":"Convert to course"))+"</button></div></div>";
   });
   document.getElementById("list").innerHTML=h;
 }
@@ -169,6 +183,28 @@ document.getElementById("add").addEventListener("click",function(){
   S.ch.push(nc);
   document.getElementById("cname").value="";document.getElementById("clinks").value="";save();render();
 });
+async function buildCourse(c){
+  if(c.courseLoading)return;
+  c.courseLoading=true;c.courseError="";save();render();
+  try{
+    var response=await fetch("/.netlify/functions/course",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({chapter:c.name,subject:c.sub||"",className:c.cls||"",videos:c.videos.map(function(v){return {id:v.id,title:v.title||""}})})
+    });
+    var raw=await response.text(),data;
+    try{data=JSON.parse(raw)}catch(err){throw new Error("The course service returned an invalid response (HTTP "+response.status+").")}
+    if(!response.ok)throw new Error(data.error||("Course generation failed (HTTP "+response.status+")."));
+    c.course=data.course;
+    (data.videos||[]).forEach(function(item){
+      var video=c.videos.find(function(v){return v.id===item.id});
+      if(video&&item.title)video.title=item.title;
+    });
+  }catch(err){
+    c.courseError=err.message||"Could not build the course. Please try again.";
+  }finally{
+    c.courseLoading=false;save();render();
+  }
+}
 function findCh(el){var card=el.closest(".card[data-id]");if(!card)return null;var id=+card.getAttribute("data-id");return S.ch.filter(function(c){return c.id===id})[0]}
 document.getElementById("list").addEventListener("click",function(e){
   var a=e.target.getAttribute("data-a"),c=findCh(e.target);if(!c||!a)return;
@@ -176,7 +212,8 @@ document.getElementById("list").addEventListener("click",function(e){
   else if(a==="conv"){
     var ta=e.target.closest(".card").querySelector("textarea");
     addLinks(c,ta.value);
-    save();render();
+    if(!c.videos.length){c.courseError="Add at least one YouTube link first.";save();render();return}
+    buildCourse(c);
   }
   else if(a==="conf"){c.conf=+e.target.getAttribute("data-v");save();render()}
   else if(a==="done"){c.done=e.target.checked;save();render()}
