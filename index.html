@@ -272,7 +272,7 @@ function showMap(v){
   mmBody(drawMap(v.title||"Lesson",v.map)+"<div class='row' style='margin-top:12px'><button class='ghost' data-m='regen'>Regenerate</button></div>");
 }
 function showErr(msg){
-  mmBody("<p>"+esc(msg||"Couldn’t reach the mind map service. Check that the Netlify function is deployed and GEMINI_API_KEY is set.")+"</p><textarea id='mmtx' placeholder='Paste the video transcript or your notes here'></textarea><div class='row' style='margin-top:8px'><button data-m='paste'>Make mind map from this text</button></div>");
+  mmBody("<p>"+esc(msg||"Couldn’t reach the mind map service. Check that the Netlify function and AI API keys are configured.")+"</p><textarea id='mmtx' placeholder='Paste the video transcript or your notes here'></textarea><div class='row' style='margin-top:8px'><button data-m='paste'>Make mind map from this text</button></div>");
 }
 function genMap(v,text){
   mmBody("<p class='muted'>Building your mind map… this can take up to 30 seconds.</p>");
