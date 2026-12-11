@@ -162,7 +162,7 @@ function render(){
         (mod.lessons||[]).forEach(function(lesson){
           h+="<li><b>"+esc(lesson.title)+"</b><span class='objective'>"+esc(lesson.objective||"")+"</span>";
           if(lesson.keyTopics&&lesson.keyTopics.length)h+="<ul>"+lesson.keyTopics.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>";
-          h+="<a href='https://www.youtube.com/watch?v="+encodeURIComponent(lesson.videoId)+"' target='_blank' rel='noopener'>Watch lesson ↗</a></li>";
+          var lessonUrl='https://www.youtube.com/watch?v='+encodeURIComponent(lesson.videoId);if(Number.isFinite(lesson.startTimeSeconds)&&lesson.startTimeSeconds>0)lessonUrl+='&t='+lesson.startTimeSeconds+'s';h+="<a href='"+lessonUrl+"' target='_blank' rel='noopener'>Watch this section ↗</a></li>";
         });
         h+="</ol></details>";
       });
@@ -170,7 +170,7 @@ function render(){
       if(c.course.finalRevision){h+="<div class='course'><h3>Final revision</h3><p>"+esc(c.course.finalRevision.summary||"")+"</p>";if(c.course.finalRevision.questions&&c.course.finalRevision.questions.length)h+="<b>Practice questions</b><ol>"+c.course.finalRevision.questions.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ol>";h+="</div>"}
     }
     if(c.courseError)h+="<p class='muted' style='margin-top:8px'>"+esc(c.courseError)+"</p>";
-    h+="<textarea placeholder='Paste YouTube links, one per line'></textarea><div class='row' style='margin-top:8px'><button data-a='conv' "+(c.courseLoading?"disabled":"")+">"+(c.courseLoading?"Building course…":(c.course?"Rebuild course":"Convert to course"))+"</button></div></div>";
+    h+="<textarea placeholder='Paste ONE YouTube video link'></textarea><div class='row' style='margin-top:8px'><button data-a='conv' "+(c.courseLoading?"disabled":"")+">"+(c.courseLoading?"Building course…":(c.course?"Rebuild course":"Convert to course"))+"</button></div></div>";
   });
   document.getElementById("list").innerHTML=h;
 }
@@ -193,7 +193,7 @@ async function buildCourse(c){
   try{
     var response=await fetch("/.netlify/functions/course",{
       method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({chapter:c.name,subject:c.sub||"",className:c.cls||"",videos:c.videos.map(function(v){return {id:v.id,title:v.title||""}})})
+      body:JSON.stringify({chapter:c.name,subject:c.sub||"",className:c.cls||"",videos:[{id:c.videos[0].id,title:c.videos[0].title||""}]})
     });
     var raw=await response.text(),data;
     try{data=JSON.parse(raw)}catch(err){throw new Error("The course service returned an invalid response (HTTP "+response.status+").")}
