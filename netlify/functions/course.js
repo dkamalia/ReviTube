@@ -79,11 +79,11 @@ exports.handler = async (event) => {
   const prompt = [
     "You are an expert teacher and instructional designer. Turn the supplied transcript from THIS ONE VIDEO into a complete, structured mini-course.",
     'Return ONLY valid JSON in this exact shape: {"title":"course title","overview":"course overview","prerequisites":["prior knowledge"],"learningOutcomes":["measurable outcome"],"modules":[{"title":"module title","description":"what this module teaches","lessons":[{"title":"lesson title","objective":"what the learner will be able to do","keyTopics":["detailed explanation, definition, formula or example"],"startTimeSeconds":0,"endTimeSeconds":300}]}],"finalRevision":{"summary":"course recap","questions":["practice question"]}}.',
-    "There is exactly ONE source video. Split it into 4 to 10 distinct, logically ordered lessons based on changes in concept or teaching section. Group related lessons into 2 to 5 modules.",
-    "Every lesson must cover a meaningful teachable section of the SAME video. Give each lesson a specific title, useful learning objective, and 3 to 7 detailed keyTopics. Do not use vague topic-only labels.",
+    "There is exactly ONE source video. Split it into 4 to 8 distinct, logically ordered lessons based on changes in concept or teaching section. Group related lessons into 2 to 4 modules.",
+    "Every lesson must cover a meaningful teachable section of the SAME video. Give each lesson a specific title, a concise learning objective, and 2 to 4 useful keyTopics. Do not use vague topic-only labels. Keep the JSON concise and complete.",
     "If transcript timestamps are unavailable, set startTimeSeconds and endTimeSeconds to null. Never invent timestamps. Keep lesson ranges chronological and avoid overlap where possible.",
     "Include definitions, formulas and symbol meanings, derivation steps, graph interpretations, worked examples and common misconceptions whenever taught. Do not invent content.",
-    "Include 3 to 6 prerequisites only if genuinely needed, 4 to 8 learning outcomes, and 5 to 8 exam-style revision questions. Keep the level appropriate for " + (className || "the student") + " and subject " + (subject || "the supplied chapter") + ".",
+    "Include up to 4 prerequisites only if genuinely needed, 4 to 6 learning outcomes, and 4 to 5 exam-style revision questions. Keep the level appropriate for " + (className || "the student") + " and subject " + (subject || "the supplied chapter") + ".",
     "Chapter: " + chapter,
     "Video title: " + (video.title || "Not supplied")
   ].join("\n\n");
@@ -97,19 +97,20 @@ exports.handler = async (event) => {
         model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
         messages: [
           { role: "system", content: "You are a precise curriculum designer. Return only valid JSON matching the requested schema. Ground every lesson in the provided transcript." },
-          { role: "user", content: prompt + "\n\nVIDEO TRANSCRIPT:\n" + fitTranscript(transcript, 10000) }
+          { role: "user", content: prompt + "\n\nVIDEO TRANSCRIPT:\n" + fitTranscript(transcript, 5000) }
         ],
         response_format: { type: "json_object" },
-        max_completion_tokens: 3000
+        max_completion_tokens: 5000
       })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const message = data.error && data.error.message || ("Groq returned HTTP " + response.status + ".");
-      return out(response.status === 429 ? 429 : 502, { error: message });
+      const detail = data.error && data.error.failed_generation;
+      return out(response.status === 429 ? 429 : 502, { error: detail ? message + " (" + detail + ")" : message });
     }
     const raw = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-    if (!raw) throw new Error("Groq returned an empty course.");
+    if (!raw) throw new Error("Groq returned an empty course. Try again with a shorter video.");
     const result = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
     const modules = (Array.isArray(result.modules) ? result.modules : []).slice(0, 6).map((module) => ({
       title: clean(module.title, 180),
