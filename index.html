@@ -104,6 +104,7 @@ var NAMES=["Weak","Okay","Strong"];
 function setSync(t){document.getElementById("sync").textContent=t?"· "+t:""}
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function ytId(u){var m=u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);return m?m[1]:null}
+function timeLabel(value){if(!Number.isFinite(value)||value<0)return "";var n=Math.floor(value),h=Math.floor(n/3600),m=Math.floor((n%3600)/60),sec=n%60;return [h,m,sec].map(function(x){return String(x).padStart(2,"0")}).join(":")}
 function addLinks(c,text){text.split(/\s+/).forEach(function(u){var id=ytId(u);if(id&&!c.videos.some(function(v){return v.id===id}))c.videos.push({id:id,w:false})})}
 function loadLocal(){try{var r=localStorage.getItem("rb2");if(r){var o=JSON.parse(r);S=o.s;T=o.t||0}else{var old=localStorage.getItem("rb1");if(old){S=JSON.parse(old)}}}catch(e){}}
 function saveLocal(){try{localStorage.setItem("rb2",JSON.stringify({s:S,t:T}))}catch(e){}}
@@ -157,6 +158,19 @@ function render(){
       h+="<div class='course'><h3>"+esc(c.course.title||c.name)+"</h3><p>"+esc(c.course.overview||"")+"</p>";
       if(c.course.prerequisites&&c.course.prerequisites.length)h+="<b>Before you start:</b><ul>"+c.course.prerequisites.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>";
       if(c.course.learningOutcomes&&c.course.learningOutcomes.length)h+="<b>By the end, you should be able to:</b><ul>"+c.course.learningOutcomes.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>";
+      var courseLessons=[];
+      (c.course.modules||[]).forEach(function(mod){(mod.lessons||[]).forEach(function(lesson){courseLessons.push({module:mod.title,lesson:lesson})})});
+      if(courseLessons.length){
+        h+="<div class='course'><h3>Video lessons</h3><p class='muted'>Each lesson opens the original YouTube video at its own starting point in a new tab.</p>";
+        courseLessons.forEach(function(item,index){
+          var lesson=item.lesson, start=Number.isFinite(lesson.startTimeSeconds)?lesson.startTimeSeconds:null, end=Number.isFinite(lesson.endTimeSeconds)?lesson.endTimeSeconds:null;
+          var lessonUrl='https://www.youtube.com/watch?v='+encodeURIComponent(lesson.videoId||c.videos[0].id);
+          if(start!==null&&start>0)lessonUrl+='&t='+Math.floor(start)+'s';
+          var range=start!==null?(timeLabel(start)+(end!==null?' – '+timeLabel(end):'')):'Timestamp unavailable';
+          h+="<div class='lesson'><span class='lt'><b>Lesson "+(index+1)+": "+esc(lesson.title)+"</b><br><span class='muted'>"+esc(item.module)+" · "+esc(range)+"</span></span><a href='"+lessonUrl+"' target='_blank' rel='noopener'>Watch ↗</a></div>";
+        });
+        h+="</div>";
+      }
       (c.course.modules||[]).forEach(function(mod,i){
         h+="<details "+(i===0?"open":"")+"><summary>Module "+(i+1)+": "+esc(mod.title)+"</summary><p class='muted'>"+esc(mod.description||"")+"</p><ol>";
         (mod.lessons||[]).forEach(function(lesson){
