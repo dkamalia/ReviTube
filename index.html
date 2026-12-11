@@ -155,9 +155,6 @@ function render(){
     });
     if(c.videos.length)h+="<div class='muted' style='margin-top:6px'>"+w+" of "+c.videos.length+" lessons watched</div>";
     if(c.course){
-      h+="<div class='course'><h3>"+esc(c.course.title||c.name)+"</h3><p>"+esc(c.course.overview||"")+"</p>";
-      if(c.course.prerequisites&&c.course.prerequisites.length)h+="<b>Before you start:</b><ul>"+c.course.prerequisites.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>";
-      if(c.course.learningOutcomes&&c.course.learningOutcomes.length)h+="<b>By the end, you should be able to:</b><ul>"+c.course.learningOutcomes.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>";
       var courseLessons=[];
       (c.course.modules||[]).forEach(function(mod){(mod.lessons||[]).forEach(function(lesson){courseLessons.push({module:mod.title,lesson:lesson})})});
       if(courseLessons.length){
@@ -171,6 +168,10 @@ function render(){
         });
         h+="</div>";
       }
+      h+="<div class='course'><h3>"+esc(c.course.title||c.name)+"</h3><p>"+esc(c.course.overview||"")+"</p>";
+      if(c.course.prerequisites&&c.course.prerequisites.length)h+="<b>Before you start:</b><ul>"+c.course.prerequisites.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>";
+      if(c.course.learningOutcomes&&c.course.learningOutcomes.length)h+="<b>By the end, you should be able to:</b><ul>"+c.course.learningOutcomes.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>";
+
       (c.course.modules||[]).forEach(function(mod,i){
         h+="<details "+(i===0?"open":"")+"><summary>Module "+(i+1)+": "+esc(mod.title)+"</summary><p class='muted'>"+esc(mod.description||"")+"</p><ol>";
         (mod.lessons||[]).forEach(function(lesson){
