@@ -164,7 +164,7 @@ function render(){
           var lessonUrl='https://www.youtube.com/watch?v='+encodeURIComponent(lesson.videoId||c.videos[0].id);
           if(start!==null&&start>0)lessonUrl+='&t='+Math.floor(start)+'s';
           var range=start!==null?(timeLabel(start)+(end!==null?' – '+timeLabel(end):'')):'Timestamp unavailable';
-          h+="<div class='lesson'><span class='lt'><b>Lesson "+(index+1)+": "+esc(lesson.title)+"</b><br><span class='muted'>"+esc(item.module)+" · "+esc(range)+"</span></span><a href='"+lessonUrl+"' target='_blank' rel='noopener'>Watch ↗</a></div>";
+          h+="<div class='lesson'><span class='lt'><b>"+esc(lesson.title)+"</b><br><span class='muted'>"+esc(item.module)+" · "+esc(range)+"</span></span><a href='"+lessonUrl+"' target='_blank' rel='noopener'>Watch ↗</a></div>";
         });
         h+="</div>";
       }
