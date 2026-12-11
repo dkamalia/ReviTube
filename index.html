@@ -236,7 +236,14 @@ function showErr(msg){
 function genMap(v,text){
   mmBody("<p class='muted'>Building your mind map… this can take up to 30 seconds.</p>");
   fetch("/.netlify/functions/mindmap",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:v.id,transcript:text||""})})
-    .then(function(r){return r.json().then(function(d){if(!r.ok)throw d;return d})})
+    .then(function(r){
+      return r.text().then(function(raw){
+        var d;
+        try{d=JSON.parse(raw)}catch(e){d={error:"The mind map service returned an invalid response (HTTP "+r.status+"). Check that the Netlify function is deployed."}}
+        if(!r.ok)throw d;
+        return d;
+      });
+    })
     .then(function(d){
       v.map=d.branches;if(d.title)v.title=d.title;save();render();
       if(curV===v)showMap(v);
