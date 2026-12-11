@@ -11,6 +11,18 @@ const seconds = (value) => {
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function fitTranscript(text, maxChars = 10000) {
+  const value = String(text || "").trim();
+  if (value.length <= maxChars) return value;
+  // Sample the beginning, middle, and ending so long videos remain represented.
+  const part = Math.floor(maxChars / 3);
+  const middle = Math.max(0, Math.floor(value.length / 2) - Math.floor(part / 2));
+  const end = Math.max(0, value.length - part);
+  return value.slice(0, part) + "\n\n[... middle of transcript ...]\n\n" +
+    value.slice(middle, middle + part) + "\n\n[... ending of transcript ...]\n\n" +
+    value.slice(end);
+}
+
 
 async function fetchTranscript(videoId) {
   const apiKey = process.env.SUPADATA_API_KEY;
@@ -85,10 +97,10 @@ exports.handler = async (event) => {
         model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
         messages: [
           { role: "system", content: "You are a precise curriculum designer. Return only valid JSON matching the requested schema. Ground every lesson in the provided transcript." },
-          { role: "user", content: prompt + "\n\nVIDEO TRANSCRIPT:\n" + transcript.slice(0, 100000) }
+          { role: "user", content: prompt + "\n\nVIDEO TRANSCRIPT:\n" + fitTranscript(transcript, 10000) }
         ],
         response_format: { type: "json_object" },
-        max_completion_tokens: 8192
+        max_completion_tokens: 3000
       })
     });
     const data = await response.json().catch(() => ({}));
