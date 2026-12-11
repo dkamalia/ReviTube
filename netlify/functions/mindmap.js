@@ -8,6 +8,18 @@ const out = (code, obj) => ({
 });
 const str = (x, n = 500) => String(x || "").trim().slice(0, n);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function fitTranscript(text, maxChars = 10000) {
+  const value = String(text || "").trim();
+  if (value.length <= maxChars) return value;
+  // Sample the beginning, middle, and ending so long videos remain represented.
+  const part = Math.floor(maxChars / 3);
+  const middle = Math.max(0, Math.floor(value.length / 2) - Math.floor(part / 2));
+  const end = Math.max(0, value.length - part);
+  return value.slice(0, part) + "\n\n[... middle of transcript ...]\n\n" +
+    value.slice(middle, middle + part) + "\n\n[... ending of transcript ...]\n\n" +
+    value.slice(end);
+}
+
 
 async function fetchTranscript(videoId, pasted) {
   if (pasted) return { text: pasted, source: "pasted" };
@@ -69,10 +81,10 @@ exports.handler = async (event) => {
         model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
         messages: [
           { role: "system", content: system },
-          { role: "user", content: "Create a detailed study mind map from this video transcript. Preserve important details and do not invent content.\n\n" + transcript.text.slice(0, 100000) }
+          { role: "user", content: "Create a detailed study mind map from this video transcript. Preserve important details and do not invent content.\n\n" + fitTranscript(transcript.text, 10000) }
         ],
         response_format: { type: "json_object" },
-        max_completion_tokens: 8192
+        max_completion_tokens: 3000
       })
     });
     const data = await response.json().catch(() => ({}));
